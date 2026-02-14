@@ -410,3 +410,104 @@ def _build_party(parent, tag, party: dict):
     if party.get("vat_id"):
         reg = _sub(elem, "ram:SpecifiedTaxRegistration")
         _sub(reg, "ram:ID", party["vat_id"], schemeID="VA")
+
+
+# --- PDF Embedding ---
+
+def embed_zugferd(pdf_bytes: bytes, xml_bytes: bytes) -> bytes:
+    """Embed CII XML into PDF, producing ZUGFeRD PDF/A-3."""
+    return generate_from_binary(
+        pdf_bytes,
+        xml_bytes,
+        flavor="factur-x",
+        level="en16931",
+    )
+
+
+# --- CLI ---
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Create a ZUGFeRD EN 16931 (COMFORT) invoice from JSON + PDF."
+    )
+    parser.add_argument("json_file", help="Path to invoice JSON file")
+    parser.add_argument("pdf_file", help="Path to input PDF file")
+    parser.add_argument("-o", "--output", help="Output PDF path (default: <input>_zugferd.pdf)")
+    args = parser.parse_args()
+
+    json_path = Path(args.json_file)
+    pdf_path = Path(args.pdf_file)
+
+    # Check files exist
+    if not json_path.exists():
+        print(f"ERROR: JSON file not found: {json_path}", file=sys.stderr)
+        sys.exit(1)
+    if not pdf_path.exists():
+        print(f"ERROR: PDF file not found: {pdf_path}", file=sys.stderr)
+        sys.exit(1)
+
+    # Parse JSON
+    try:
+        data = json.loads(json_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        print(f"ERROR: Invalid JSON: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    # Strip metadata keys
+    data.pop("_comment", None)
+    data.pop("_codes", None)
+
+    # Validate
+    errors, warnings = validate_invoice(data)
+    for w in warnings:
+        print(w, file=sys.stderr)
+    if errors:
+        for e in errors:
+            print(e, file=sys.stderr)
+        sys.exit(1)
+
+    # Build XML
+    xml_bytes = build_cii_xml(data)
+
+    # Read PDF
+    pdf_bytes = pdf_path.read_bytes()
+
+    # Embed
+    try:
+        result_pdf = embed_zugferd(pdf_bytes, xml_bytes)
+    except Exception as e:
+        print(f"ERROR: Failed to embed ZUGFeRD XML into PDF: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    # Write output
+    if args.output:
+        out_path = Path(args.output)
+    else:
+        out_path = pdf_path.with_name(f"{pdf_path.stem}_zugferd.pdf")
+
+    try:
+        out_path.write_bytes(result_pdf)
+    except OSError as e:
+        print(f"ERROR: Cannot write output file: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    # Summary
+    line_total = sum(
+        _d(it["quantity"]) * _d(it["unit_price"])
+        for it in data["items"]
+        if isinstance(it.get("quantity"), (int, float)) and it["quantity"] > 0
+    )
+    allowances = sum(_d(a["amount"]) for a in data.get("allowances", []))
+    charges = sum(_d(c["amount"]) for c in data.get("charges", []))
+    tax_basis = line_total - allowances + charges
+    vat = (tax_basis * _d(data["vat_rate"]) / Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    total = tax_basis + vat
+
+    item_count = len(data["items"])
+    currency = data["currency"]
+    print(f"ZUGFeRD invoice written to {out_path}")
+    print(f"  Lines: {item_count} | Net: {_fmt(tax_basis)} {currency} | VAT: {_fmt(vat)} {currency} | Total: {_fmt(total)} {currency}")
+
+
+if __name__ == "__main__":
+    main()
