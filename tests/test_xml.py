@@ -200,3 +200,107 @@ def test_multiple_items_totals():
     sums = _xpath(root, "//ram:SpecifiedTradeSettlementHeaderMonetarySummation")
     line_total = _xpath(sums[0], "ram:LineTotalAmount/text()", namespaces=NS)
     assert line_total == ["5600.00"]
+
+
+def test_notes():
+    data = _copy(MINIMAL_VALID)
+    data["notes"] = [
+        {"text": "Note one"},
+        {"text": "Note two", "subject_code": "REG"},
+    ]
+    xml = build_cii_xml(data)
+    root = _parse(xml)
+    notes = _xpath(root, "//rsm:ExchangedDocument/ram:IncludedNote")
+    assert len(notes) == 2
+    assert _xpath(notes[1], "ram:SubjectCode/text()", namespaces=NS) == ["REG"]
+
+
+def test_buyer_reference():
+    data = _copy(MINIMAL_VALID)
+    data["buyer_reference"] = "LEITWEG-123"
+    xml = build_cii_xml(data)
+    root = _parse(xml)
+    assert _xpath(root, "//ram:BuyerReference/text()") == ["LEITWEG-123"]
+
+
+def test_purchase_order_reference():
+    data = _copy(MINIMAL_VALID)
+    data["references"] = {"purchase_order": "PO-001"}
+    xml = build_cii_xml(data)
+    root = _parse(xml)
+    assert _xpath(root, "//ram:BuyerOrderReferencedDocument/ram:IssuerAssignedID/text()") == ["PO-001"]
+
+
+def test_contract_reference():
+    data = _copy(MINIMAL_VALID)
+    data["references"] = {"contract": "CT-001"}
+    xml = build_cii_xml(data)
+    root = _parse(xml)
+    assert _xpath(root, "//ram:ContractReferencedDocument/ram:IssuerAssignedID/text()") == ["CT-001"]
+
+
+def test_project_reference():
+    data = _copy(MINIMAL_VALID)
+    data["references"] = {"project": "PRJ-42"}
+    xml = build_cii_xml(data)
+    root = _parse(xml)
+    assert _xpath(root, "//ram:SpecifiedProcuringProject/ram:ID/text()") == ["PRJ-42"]
+
+
+def test_preceding_invoice():
+    data = _copy(MINIMAL_VALID)
+    data["references"] = {"preceding_invoice": {"number": "RE-000", "date": "2025-12-01"}}
+    xml = build_cii_xml(data)
+    root = _parse(xml)
+    assert _xpath(root, "//ram:InvoiceReferencedDocument/ram:IssuerAssignedID/text()") == ["RE-000"]
+
+
+def test_payment_means():
+    data = _copy(MINIMAL_VALID)
+    data["payment"] = {"means": "58", "iban": "DE89370400440532013000", "bic": "COBADEFFXXX"}
+    xml = build_cii_xml(data)
+    root = _parse(xml)
+    assert _xpath(root, "//ram:SpecifiedTradeSettlementPaymentMeans/ram:TypeCode/text()") == ["58"]
+    assert _xpath(root, "//ram:PayeePartyCreditorFinancialAccount/ram:IBANID/text()") == ["DE89370400440532013000"]
+    assert _xpath(root, "//ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID/text()") == ["COBADEFFXXX"]
+
+
+def test_payment_terms_and_due_date():
+    data = _copy(MINIMAL_VALID)
+    data["payment"] = {"means": "58", "iban": "DE00000000", "terms": "Net 30 days"}
+    data["due_date"] = "2026-02-15"
+    xml = build_cii_xml(data)
+    root = _parse(xml)
+    assert _xpath(root, "//ram:SpecifiedTradePaymentTerms/ram:Description/text()") == ["Net 30 days"]
+    assert _xpath(root, "//ram:SpecifiedTradePaymentTerms/ram:DueDateDateTime/udt:DateTimeString/text()") == ["20260215"]
+
+
+def test_delivery_info():
+    data = _copy(MINIMAL_VALID)
+    data["delivery"] = {
+        "party_name": "Warehouse",
+        "date": "2026-01-10",
+        "address": {"street": "Dock 5", "city": "Hamburg", "postal_code": "20095", "country": "DE"},
+    }
+    xml = build_cii_xml(data)
+    root = _parse(xml)
+    assert _xpath(root, "//ram:ShipToTradeParty/ram:Name/text()") == ["Warehouse"]
+    assert _xpath(root, "//ram:ActualDeliverySupplyChainEvent/ram:OccurrenceDateTime/udt:DateTimeString/text()") == ["20260110"]
+
+
+def test_seller_contact():
+    data = _copy(MINIMAL_VALID)
+    data["seller"]["contact"] = {"name": "Max", "phone": "+49 30 123", "email": "max@test.de"}
+    xml = build_cii_xml(data)
+    root = _parse(xml)
+    assert _xpath(root, "//ram:SellerTradeParty/ram:DefinedTradeContact/ram:PersonName/text()") == ["Max"]
+
+
+def test_item_detail_and_seller_id():
+    data = _copy(MINIMAL_VALID)
+    data["items"][0]["detail"] = "Detailed description"
+    data["items"][0]["seller_item_id"] = "SKU-001"
+    xml = build_cii_xml(data)
+    root = _parse(xml)
+    assert _xpath(root, "//ram:SpecifiedTradeProduct/ram:Description/text()") == ["Detailed description"]
+    assert _xpath(root, "//ram:SpecifiedTradeProduct/ram:SellerAssignedID/text()") == ["SKU-001"]
