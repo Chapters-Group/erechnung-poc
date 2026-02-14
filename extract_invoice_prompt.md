@@ -19,6 +19,7 @@ You are an invoice data extraction system. Extract all invoice information from 
 7. Group header lines (e.g. a category name with no price) get quantity: 0 and unit_price: 0.
 8. If the invoice shows a VAT rate, extract it. If no VAT rate is shown but a VAT amount and net total are given, calculate the rate.
 9. Identify the payment method from bank details: IBAN present → "58" (SEPA transfer), Kreditkarte → "48", Lastschrift/Mandat → "59".
+10. **Leistungsempfänger vs. Rechnungsadresse**: Invoices may show two different recipients. The address block at the top is the invoice recipient (`customer`) — often a central accounts payable department. If the invoice additionally names a "Leistungsempfänger", "Auftraggeber", or a different site/entity that received the goods or services, extract that party into `delivery.party_name` and `delivery.address`. If there is only one recipient, use `customer` and omit `delivery`.
 
 ### Code References
 
@@ -104,6 +105,17 @@ You are an invoice data extraction system. Extract all invoice information from 
     }
   },
 
+  "delivery": {
+    "party_name": "Service Recipient GmbH",
+    "date": "2026-02-10",
+    "address": {
+      "street": "Projektstraße 99",
+      "city": "Hamburg",
+      "postal_code": "20095",
+      "country": "DE"
+    }
+  },
+
   "payment": {
     "means": "58",
     "iban": "DE89370400440532013000",
@@ -148,7 +160,7 @@ Work through the PDF systematically:
 
 1. **Header area**: invoice number, date, type, currency, due date, any reference numbers
 2. **Seller block**: company name, address, VAT ID (USt-IdNr.), tax number (Steuernummer), contact info, bank details
-3. **Customer block**: company name, address, VAT ID if shown
+3. **Customer/recipient block**: The address block at the top of the invoice is the invoice recipient (`customer`). Search the document for a separate "Leistungsempfänger", "Auftraggeber", or a named project site — if found, extract it into `delivery`. Also look for a delivery date ("Liefertermin", "Leistungsdatum", "Lieferdatum").
 4. **Line items table**: for each row extract ID/position, description, quantity, unit, unit price. Watch for grouped items with sub-positions.
 5. **Totals section**: net total, VAT rate and amount, gross total. Cross-check: do line items sum to the net total?
 6. **Discounts/surcharges**: any Rabatt, Skonto, Nachlass (allowance) or Zuschlag (charge) at document level
