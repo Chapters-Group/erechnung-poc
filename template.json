@@ -1,0 +1,172 @@
+{
+  "_comment": "ZUGFeRD 2.1+ EN 16931 (COMFORT) profile - Full template",
+  "_codes": {
+    "type": "UNTDID 1001: 380=invoice, 381=credit note, 384=corrected invoice, 389=self-billed",
+    "currency": "ISO 4217: EUR, USD, GBP, CHF, ...",
+    "country": "ISO 3166-1 alpha-2: DE, AT, CH, FR, ...",
+    "unit": "UN/ECE Rec 20: C62=piece, HUR=hour, DAY=day, MON=month, KGM=kg, LTR=litre, MTR=metre, MTK=sqm, KWH=kWh, SET=set, LS=lump sum",
+    "vat_category": "UNCL 5305: S=standard, Z=zero, E=exempt, AE=reverse charge, K=intra-community, G=export, O=out of scope",
+    "payment_means": "UNTDID 4461: 10=cash, 30=credit transfer, 48=bank card, 49=direct debit, 58=SEPA transfer, 59=SEPA direct debit"
+  },
+
+  "invoice_number": "RE-2026-001",
+  "invoice_date": "2026-02-14",
+  "type": "380",
+  "currency": "EUR",
+  "due_date": "2026-03-14",
+  "buyer_reference": "LEITWEG-ID-oder-Bestellnummer",
+  "notes": [
+    {
+      "text": "Zahlbar innerhalb von 30 Tagen ohne Abzug.",
+      "subject_code": "AAK"
+    }
+  ],
+
+  "references": {
+    "purchase_order": "PO-2026-4711",
+    "contract": "V-2025-0815",
+    "project": "Projekt-42",
+    "preceding_invoice": {
+      "number": "RE-2025-099",
+      "date": "2025-12-15"
+    }
+  },
+
+  "seller": {
+    "name": "Musterfirma GmbH",
+    "trading_name": "Musterfirma",
+    "vat_id": "DE123456789",
+    "tax_number": "30/123/45678",
+    "legal_id": "HRB 12345",
+    "address": {
+      "street": "Musterstraße 1",
+      "street2": "Gebäude C",
+      "city": "Berlin",
+      "postal_code": "10115",
+      "country": "DE"
+    },
+    "contact": {
+      "name": "Max Mustermann",
+      "phone": "+49 30 1234567",
+      "email": "rechnung@musterfirma.de"
+    },
+    "electronic_address": {
+      "id": "rechnung@musterfirma.de",
+      "scheme": "EM"
+    }
+  },
+
+  "customer": {
+    "name": "Beispiel AG",
+    "trading_name": "Beispiel",
+    "vat_id": "DE987654321",
+    "legal_id": "HRB 67890",
+    "address": {
+      "street": "Beispielweg 5",
+      "street2": "",
+      "city": "München",
+      "postal_code": "80331",
+      "country": "DE"
+    },
+    "contact": {
+      "name": "Erika Beispiel",
+      "phone": "+49 89 9876543",
+      "email": "einkauf@beispiel.de"
+    },
+    "electronic_address": {
+      "id": "einkauf@beispiel.de",
+      "scheme": "EM"
+    }
+  },
+
+  "delivery": {
+    "party_name": "Beispiel AG - Lager Nord",
+    "location_id": "4711",
+    "date": "2026-02-10",
+    "address": {
+      "street": "Lagerstraße 99",
+      "city": "Hamburg",
+      "postal_code": "20095",
+      "country": "DE"
+    }
+  },
+
+  "payment": {
+    "means": "58",
+    "text": "SEPA-Überweisung",
+    "iban": "DE89370400440532013000",
+    "bic": "COBADEFFXXX",
+    "bank_name": "Commerzbank",
+    "payment_reference": "RE-2026-001",
+    "terms": "Zahlbar innerhalb von 30 Tagen netto."
+  },
+
+  "vat_rate": 19.0,
+  "vat_category": "S",
+
+  "items": [
+    {
+      "id": "1",
+      "description": "Website Relaunch",
+      "quantity": 0,
+      "unit": "C62",
+      "unit_price": 0.00
+    },
+    {
+      "id": "1.1",
+      "description": "Konzept & Design",
+      "detail": "UX/UI Design inkl. 3 Revisionsrunden",
+      "quantity": 10,
+      "unit": "HUR",
+      "unit_price": 95.00,
+      "seller_item_id": "DES-001"
+    },
+    {
+      "id": "1.2",
+      "description": "Frontend-Entwicklung",
+      "detail": "React-basierte Implementierung",
+      "quantity": 40,
+      "unit": "HUR",
+      "unit_price": 110.00,
+      "seller_item_id": "DEV-001"
+    },
+    {
+      "id": "1.3",
+      "description": "Testing & QA",
+      "quantity": 8,
+      "unit": "HUR",
+      "unit_price": 90.00
+    },
+    {
+      "id": "2",
+      "description": "Hosting Setup",
+      "detail": "Server-Einrichtung und DNS-Konfiguration",
+      "quantity": 1,
+      "unit": "LS",
+      "unit_price": 250.00,
+      "seller_item_id": "HOST-001"
+    },
+    {
+      "id": "3",
+      "description": "Schulung",
+      "detail": "CMS-Schulung für 3 Mitarbeiter",
+      "quantity": 1,
+      "unit": "DAY",
+      "unit_price": 800.00
+    }
+  ],
+
+  "allowances": [
+    {
+      "reason": "Treuerabatt",
+      "amount": 100.00
+    }
+  ],
+
+  "charges": [
+    {
+      "reason": "Expresszuschlag",
+      "amount": 50.00
+    }
+  ]
+}
