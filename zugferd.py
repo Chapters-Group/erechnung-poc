@@ -241,6 +241,8 @@ def build_cii_xml(data: dict) -> bytes:
     if refs.get("project"):
         proj = _sub(agreement, "ram:SpecifiedProcuringProject")
         _sub(proj, "ram:ID", refs["project"])
+        project_name = refs.get("project_name", refs["project"])
+        _sub(proj, "ram:Name", project_name)
 
     # Delivery
     hdr_delivery = _sub(txn, "ram:ApplicableHeaderTradeDelivery")
@@ -280,34 +282,16 @@ def build_cii_xml(data: dict) -> bytes:
             inst = _sub(pm, "ram:PayeeSpecifiedCreditorFinancialInstitution")
             _sub(inst, "ram:BICID", pmt["bic"])
 
-    # Allowances and charges
+    # Compute allowance and charge totals (needed for tax calculation)
     allowance_total = Decimal("0")
     for allow in data.get("allowances", []):
-        ac = _sub(settle, "ram:SpecifiedTradeAllowanceCharge")
-        _sub(ac, "ram:ChargeIndicator").append(_make_indicator(False))
-        _sub(ac, "ram:ActualAmount", _fmt(_d(allow["amount"])))
-        if allow.get("reason"):
-            _sub(ac, "ram:Reason", allow["reason"])
-        ac_tax = _sub(ac, "ram:CategoryTradeTax")
-        _sub(ac_tax, "ram:TypeCode", "VAT")
-        _sub(ac_tax, "ram:CategoryCode", data["vat_category"])
-        _sub(ac_tax, "ram:RateApplicablePercent", _fmt(_d(data["vat_rate"])))
         allowance_total += _d(allow["amount"])
 
     charge_total = Decimal("0")
     for charge in data.get("charges", []):
-        ac = _sub(settle, "ram:SpecifiedTradeAllowanceCharge")
-        _sub(ac, "ram:ChargeIndicator").append(_make_indicator(True))
-        _sub(ac, "ram:ActualAmount", _fmt(_d(charge["amount"])))
-        if charge.get("reason"):
-            _sub(ac, "ram:Reason", charge["reason"])
-        ac_tax = _sub(ac, "ram:CategoryTradeTax")
-        _sub(ac_tax, "ram:TypeCode", "VAT")
-        _sub(ac_tax, "ram:CategoryCode", data["vat_category"])
-        _sub(ac_tax, "ram:RateApplicablePercent", _fmt(_d(data["vat_rate"])))
         charge_total += _d(charge["amount"])
 
-    # Tax breakdown
+    # Tax breakdown (XSD requires ApplicableTradeTax before SpecifiedTradeAllowanceCharge)
     tax_basis = line_total_sum - allowance_total + charge_total
     vat_amount = (tax_basis * _d(data["vat_rate"]) / Decimal("100")).quantize(
         Decimal("0.01"), rounding=ROUND_HALF_UP
@@ -320,6 +304,29 @@ def build_cii_xml(data: dict) -> bytes:
     _sub(tax_block, "ram:CategoryCode", data["vat_category"])
     _sub(tax_block, "ram:RateApplicablePercent", _fmt(_d(data["vat_rate"])))
 
+    # Allowances and charges
+    for allow in data.get("allowances", []):
+        ac = _sub(settle, "ram:SpecifiedTradeAllowanceCharge")
+        _sub(ac, "ram:ChargeIndicator").append(_make_indicator(False))
+        _sub(ac, "ram:ActualAmount", _fmt(_d(allow["amount"])))
+        if allow.get("reason"):
+            _sub(ac, "ram:Reason", allow["reason"])
+        ac_tax = _sub(ac, "ram:CategoryTradeTax")
+        _sub(ac_tax, "ram:TypeCode", "VAT")
+        _sub(ac_tax, "ram:CategoryCode", data["vat_category"])
+        _sub(ac_tax, "ram:RateApplicablePercent", _fmt(_d(data["vat_rate"])))
+
+    for charge in data.get("charges", []):
+        ac = _sub(settle, "ram:SpecifiedTradeAllowanceCharge")
+        _sub(ac, "ram:ChargeIndicator").append(_make_indicator(True))
+        _sub(ac, "ram:ActualAmount", _fmt(_d(charge["amount"])))
+        if charge.get("reason"):
+            _sub(ac, "ram:Reason", charge["reason"])
+        ac_tax = _sub(ac, "ram:CategoryTradeTax")
+        _sub(ac_tax, "ram:TypeCode", "VAT")
+        _sub(ac_tax, "ram:CategoryCode", data["vat_category"])
+        _sub(ac_tax, "ram:RateApplicablePercent", _fmt(_d(data["vat_rate"])))
+
     # Payment terms
     if pmt.get("terms") or data.get("due_date"):
         terms = _sub(settle, "ram:SpecifiedTradePaymentTerms")
@@ -329,16 +336,7 @@ def build_cii_xml(data: dict) -> bytes:
             due_dt = _sub(terms, "ram:DueDateDateTime")
             _sub(due_dt, "udt:DateTimeString", _date_102(data["due_date"]), format="102")
 
-    # Preceding invoice
-    prec = refs.get("preceding_invoice", {})
-    if prec.get("number"):
-        inv_ref = _sub(settle, "ram:InvoiceReferencedDocument")
-        _sub(inv_ref, "ram:IssuerAssignedID", prec["number"])
-        if prec.get("date"):
-            fmt_dt = _sub(inv_ref, "ram:FormattedIssueDateTime")
-            _sub(fmt_dt, "qdt:DateTimeString", _date_102(prec["date"]), format="102")
-
-    # Totals
+    # Totals (XSD requires MonetarySummation before InvoiceReferencedDocument)
     grand_total = tax_basis + vat_amount
     monetary = _sub(settle, "ram:SpecifiedTradeSettlementHeaderMonetarySummation")
     _sub(monetary, "ram:LineTotalAmount", _fmt(line_total_sum))
@@ -348,6 +346,15 @@ def build_cii_xml(data: dict) -> bytes:
     _sub(monetary, "ram:TaxTotalAmount", _fmt(vat_amount), currencyID=data["currency"])
     _sub(monetary, "ram:GrandTotalAmount", _fmt(grand_total))
     _sub(monetary, "ram:DuePayableAmount", _fmt(grand_total))
+
+    # Preceding invoice (InvoiceReferencedDocument comes after MonetarySummation per XSD)
+    prec = refs.get("preceding_invoice", {})
+    if prec.get("number"):
+        inv_ref = _sub(settle, "ram:InvoiceReferencedDocument")
+        _sub(inv_ref, "ram:IssuerAssignedID", prec["number"])
+        if prec.get("date"):
+            fmt_dt = _sub(inv_ref, "ram:FormattedIssueDateTime")
+            _sub(fmt_dt, "qdt:DateTimeString", _date_102(prec["date"]), format="102")
 
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8", pretty_print=True)
 
