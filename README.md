@@ -1,157 +1,116 @@
-# ZUGFeRD E-Rechnung erstellen
+# erechnung
 
-Dieses Programm bettet strukturierte Rechnungsdaten (XML) in eine bestehende PDF-Rechnung ein.
-Das Ergebnis ist eine ZUGFeRD-konforme PDF-Datei nach dem EN 16931 COMFORT-Profil.
+A command-line tool for creating [ZUGFeRD](https://www.ferd-net.de/standards/what-is-zugferd/index.html)-compliant electronic invoices (e-invoices). It takes invoice data as JSON and embeds structured CII XML into an existing PDF, producing a machine-readable PDF/A-3 file conforming to the **EN 16931 COMFORT profile**.
 
-## Was wird benoetigt?
+## Features
 
-- Ein Windows-PC mit Internetzugang (fuer die einmalige Einrichtung)
-- Eine Rechnungs-PDF-Datei
-- Die Rechnungsdaten als JSON-Datei (siehe Abschnitt "Rechnungsdaten vorbereiten")
+- **EN 16931 compliant** -- generates Cross-Industry Invoice (CII) XML at the COMFORT profile level
+- **PDF/A-3 output** -- embeds XML into PDF using the [factur-x](https://github.com/akretion/factur-x) library
+- **Input validation** -- checks mandatory fields, formats, and code values before generation
+- **Precise arithmetic** -- uses Python `Decimal` for all monetary calculations
+- **Flexible data model** -- supports line items, allowances, charges, delivery info, payment details, references, and notes
+- **AI-assisted data entry** -- includes an LLM prompt for extracting invoice data from PDF scans
 
-## Einrichtung (einmalig)
+## Quick start
 
-### 1. Python installieren
-
-1. Oeffnen Sie im Browser: https://www.python.org/downloads/
-2. Klicken Sie auf den gelben Button **"Download Python 3.x.x"**.
-3. Starten Sie die heruntergeladene Datei.
-4. **Wichtig:** Setzen Sie im Installationsfenster unten den Haken bei **"Add Python to PATH"**.
-5. Klicken Sie auf **"Install Now"** und warten Sie, bis die Installation abgeschlossen ist.
-
-### 2. Programm herunterladen
-
-Laden Sie den Projektordner `erechnung` auf Ihren PC herunter und merken Sie sich den Speicherort
-(z.B. `C:\Users\IhrName\erechnung`).
-
-### 3. Eingabeaufforderung oeffnen
-
-1. Druecken Sie die Tasten **Windows + R**.
-2. Tippen Sie `cmd` ein und druecken Sie **Enter**.
-3. Navigieren Sie zum Projektordner. Geben Sie dazu ein (Pfad anpassen):
-
-```
-cd C:\Users\IhrName\erechnung
-```
-
-### 4. Abhaengigkeiten installieren
-
-Fuehren Sie nacheinander diese drei Befehle aus:
-
-```
+```bash
+# Clone and set up
+git clone https://github.com/<owner>/erechnung.git
+cd erechnung
 python -m venv venv
-```
-
-```
-venv\Scripts\activate
-```
-
-```
+source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
+
+# Create a ZUGFeRD PDF
+python zugferd.py invoice.json invoice.pdf
 ```
 
-Nach dem zweiten Befehl sollte am Zeilenanfang `(venv)` erscheinen.
-Der dritte Befehl laedt die benoetigten Pakete aus dem Internet herunter.
+The output file is written to `invoice_zugferd.pdf` (or specify `-o path`).
 
-Die Einrichtung ist damit abgeschlossen.
-
-## Benutzung
-
-### Rechnungsdaten vorbereiten
-
-Die Rechnungsdaten muessen als JSON-Datei vorliegen.
-Im Projektordner finden Sie die Datei `template.json` als Vorlage.
-
-**Variante A -- Vorlage manuell ausfuellen:**
-
-1. Erstellen Sie eine Kopie von `template.json` (z.B. `meine_rechnung.json`).
-2. Oeffnen Sie die Kopie mit einem Texteditor (z.B. Notepad).
-3. Ersetzen Sie die Beispielwerte durch Ihre Rechnungsdaten.
-4. Die Felder `_comment` und `_codes` am Anfang sind nur Hilfstext und werden ignoriert.
-
-**Variante B -- Automatisch aus PDF extrahieren (mit KI):**
-
-In der Datei `extract_invoice_prompt.md` finden Sie einen Prompt, den Sie zusammen mit Ihrer
-Rechnungs-PDF an ein KI-Modell senden koennen (z.B. ChatGPT, Claude). Das Modell gibt Ihnen
-die Rechnungsdaten als JSON zurueck, die Sie in eine Datei speichern.
-
-### Wichtige Felder in der JSON-Datei
-
-| Feld | Bedeutung | Beispiel |
-|------|-----------|----------|
-| `invoice_number` | Rechnungsnummer | `"RE-2026-001"` |
-| `invoice_date` | Rechnungsdatum (JJJJ-MM-TT) | `"2026-02-14"` |
-| `type` | `"380"` = Rechnung, `"381"` = Gutschrift | `"380"` |
-| `currency` | Waehrung (3 Buchstaben) | `"EUR"` |
-| `vat_rate` | Umsatzsteuersatz in Prozent | `19.0` |
-| `seller` | Verkaeuferdaten (Name, Adresse, USt-IdNr.) | siehe Vorlage |
-| `customer` | Kaeufer/Empfaenger | siehe Vorlage |
-| `items` | Einzelne Rechnungspositionen | siehe Vorlage |
-| `payment` | Zahlungsinformationen (IBAN, BIC) | siehe Vorlage |
-
-### ZUGFeRD-PDF erzeugen
-
-1. Oeffnen Sie die Eingabeaufforderung (`cmd`) und navigieren Sie zum Projektordner:
+## Usage
 
 ```
-cd C:\Users\IhrName\erechnung
+python zugferd.py <json_file> <pdf_file> [-o <output_file>]
 ```
 
-2. Aktivieren Sie die virtuelle Umgebung:
+| Argument | Description |
+|----------|-------------|
+| `json_file` | Invoice data in JSON format (see below) |
+| `pdf_file` | Existing PDF to embed the XML into |
+| `-o, --output` | Output path (default: `<pdf_file>_zugferd.pdf`) |
+
+On success the tool prints a summary:
 
 ```
-venv\Scripts\activate
-```
-
-3. Fuehren Sie das Programm aus:
-
-```
-python zugferd.py meine_rechnung.json meine_rechnung.pdf
-```
-
-Ersetzen Sie `meine_rechnung.json` und `meine_rechnung.pdf` durch die tatsaechlichen Dateinamen.
-Wenn die Dateien nicht im Projektordner liegen, geben Sie den vollstaendigen Pfad an:
-
-```
-python zugferd.py "C:\Users\IhrName\Documents\rechnung.json" "C:\Users\IhrName\Documents\rechnung.pdf"
-```
-
-**Hinweis:** Pfade mit Leerzeichen muessen in Anfuehrungszeichen stehen.
-
-4. Die fertige ZUGFeRD-PDF wird im selben Ordner wie die Eingabe-PDF erstellt.
-   Der Dateiname endet auf `_zugferd.pdf`.
-   Sie koennen mit `-o` auch einen eigenen Ausgabepfad angeben:
-
-```
-python zugferd.py rechnung.json rechnung.pdf -o "C:\Users\IhrName\Documents\fertig.pdf"
-```
-
-### Ausgabe pruefen
-
-Wenn alles funktioniert hat, erscheint eine Zusammenfassung:
-
-```
-ZUGFeRD invoice written to rechnung_zugferd.pdf
+ZUGFeRD invoice written to invoice_zugferd.pdf
   Lines: 5 | Net: 6100.00 EUR | VAT: 1159.00 EUR | Total: 7259.00 EUR
 ```
 
-Falls Fehler auftreten (z.B. fehlende Pflichtfelder), werden diese in Rot angezeigt.
-Korrigieren Sie die JSON-Datei entsprechend und fuehren Sie den Befehl erneut aus.
+## Invoice JSON format
 
-## Haeufige Probleme
+Use `template.json` as a starting point. The key fields are:
 
-**"python" wird nicht erkannt:**
-Python wurde nicht zum PATH hinzugefuegt. Installieren Sie Python erneut und setzen Sie
-dabei den Haken bei "Add Python to PATH".
+| Field | Required | Description |
+|-------|----------|-------------|
+| `invoice_number` | yes | Invoice identifier |
+| `invoice_date` | yes | Date in `YYYY-MM-DD` format |
+| `type` | yes | UNTDID 1001 code (`380` = invoice, `381` = credit note) |
+| `currency` | yes | ISO 4217 code (e.g. `EUR`, `USD`) |
+| `vat_rate` | yes | VAT percentage (e.g. `19.0`) |
+| `vat_category` | yes | UNCL 5305 code (`S`, `Z`, `E`, `AE`, `K`, `G`, `O`) |
+| `seller` | yes | Seller name, address (country), and VAT ID or tax number |
+| `customer` | yes | Buyer name and address (country) |
+| `items` | yes | At least one line item with `quantity > 0` |
+| `payment` | no | IBAN, BIC, payment method, terms |
+| `due_date` | no | Payment due date |
+| `references` | no | Purchase order, contract, project, preceding invoice |
+| `delivery` | no | Delivery party, location, date |
+| `notes` | no | Free-text notes with optional subject codes |
+| `allowances` | no | Document-level discounts |
+| `charges` | no | Document-level surcharges |
 
-**"No module named facturx":**
-Die Abhaengigkeiten wurden nicht installiert. Stellen Sie sicher, dass Sie `venv\Scripts\activate`
-ausgefuehrt haben und danach `pip install -r requirements.txt`.
+See `template.json` for the full structure with all optional fields and code reference tables.
 
-**Fehlermeldung "ERROR: ... is required":**
-In der JSON-Datei fehlt ein Pflichtfeld. Die Fehlermeldung nennt das fehlende Feld.
-Ergaenzen Sie es in der JSON-Datei.
+### AI-assisted data extraction
 
-**Umlaute in Dateipfaden:**
-Falls Probleme mit Umlauten im Dateipfad auftreten, verschieben Sie die Dateien in einen
-Ordner ohne Sonderzeichen im Pfad (z.B. `C:\Rechnungen\`).
+The file `extract_invoice_prompt.md` contains a prompt you can send to an LLM (e.g. ChatGPT, Claude) together with a PDF invoice. The model returns JSON in the format expected by this tool.
+
+## Requirements
+
+- Python 3.8+
+- [factur-x](https://github.com/akretion/factur-x)
+
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+## Tests
+
+```bash
+pytest
+```
+
+The test suite covers validation, XML generation, CLI behavior, and end-to-end embedding (41 tests).
+
+## Project structure
+
+```
+zugferd.py                  Main application (validate, build XML, embed PDF)
+template.json               Full invoice template with comments
+extract_invoice_prompt.md   LLM prompt for extracting data from PDF invoices
+requirements.txt            Python dependencies
+UserGuide_DE.md             User guide in German (setup & usage for Windows)
+tests/
+  test_validate.py          Validation logic tests
+  test_xml.py               CII XML generation tests
+  test_cli.py               CLI interface tests
+  test_e2e.py               End-to-end integration tests
+  fixtures/
+    sample.pdf              Minimal test PDF
+```
+
+## License
+
+See [LICENSE](LICENSE) for details.
